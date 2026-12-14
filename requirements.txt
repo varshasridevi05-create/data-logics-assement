@@ -8,3 +8,5 @@ PyMySQL>=1.1.0
 pytest>=8.0.0
 
 gunicorn>=22.0.0
+
+gunicorn>=22.0.0
