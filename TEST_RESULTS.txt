@@ -1,0 +1,13 @@
+﻿============================= test session starts =============================
+platform win32 -- Python 3.14.6, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\Admin\.gemini\antigravity\scratch\service-ticket-management-system\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\Admin\.gemini\antigravity\scratch\service-ticket-management-system
+collecting ... collected 5 items
+
+tests/test_api.py::test_health_check PASSED                              [ 20%]
+tests/test_api.py::test_user_registration_and_duplicate_email_prevention PASSED [ 40%]
+tests/test_api.py::test_login_and_jwt_authentication PASSED              [ 60%]
+tests/test_api.py::test_ticket_lifecycle_and_role_permissions PASSED     [ 80%]
+tests/test_api.py::test_invalid_inputs_and_error_responses PASSED        [100%]
+
+============================== 5 passed in 6.85s ==============================

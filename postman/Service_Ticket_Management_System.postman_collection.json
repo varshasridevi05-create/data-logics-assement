@@ -1,0 +1,293 @@
+{
+  "info": {
+    "_postman_id": "6f3c9c90-7a4b-4b11-9d2a-1e8d3b8a0001",
+    "name": "Service Ticket Management System API",
+    "description": "Postman collection for testing the Python/Flask Service Ticket Management System (Auth, JWT, Role Permissions, Ticket CRUD, and Error Handling).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:5000" },
+    { "key": "customer_token", "value": "" },
+    { "key": "admin_token", "value": "" },
+    { "key": "ticket_id", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "01. Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/",
+          "host": ["{{base_url}}"],
+          "path": [""]
+        }
+      }
+    },
+    {
+      "name": "02. Register Customer",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"John Doe\",\n  \"email\": \"john.customer@example.com\",\n  \"password\": \"customer123\",\n  \"role\": \"Customer\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/auth/register",
+          "host": ["{{base_url}}"],
+          "path": ["auth", "register"]
+        }
+      }
+    },
+    {
+      "name": "03. Register Admin",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Sarah Admin\",\n  \"email\": \"sarah.admin@example.com\",\n  \"password\": \"admin1234\",\n  \"role\": \"Admin\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/auth/register",
+          "host": ["{{base_url}}"],
+          "path": ["auth", "register"]
+        }
+      }
+    },
+    {
+      "name": "04. Register Duplicate Email (Expect 409)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"John Duplicate\",\n  \"email\": \"john.customer@example.com\",\n  \"password\": \"customer123\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/auth/register",
+          "host": ["{{base_url}}"],
+          "path": ["auth", "register"]
+        }
+      }
+    },
+    {
+      "name": "05. Login Customer (Auto-saves customer_token)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.access_token) {",
+              "  pm.collectionVariables.set('customer_token', json.access_token);",
+              "}",
+              "pm.test('Login returned 200 and JWT token', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(json.access_token).to.be.a('string');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"john.customer@example.com\",\n  \"password\": \"customer123\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/auth/login",
+          "host": ["{{base_url}}"],
+          "path": ["auth", "login"]
+        }
+      }
+    },
+    {
+      "name": "06. Login Admin (Auto-saves admin_token)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.access_token) {",
+              "  pm.collectionVariables.set('admin_token', json.access_token);",
+              "}",
+              "pm.test('Admin login returned 200 and JWT token', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(json.access_token).to.be.a('string');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"sarah.admin@example.com\",\n  \"password\": \"admin1234\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/auth/login",
+          "host": ["{{base_url}}"],
+          "path": ["auth", "login"]
+        }
+      }
+    },
+    {
+      "name": "07. Create Service Ticket (Customer)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.ticket && json.ticket.id) {",
+              "  pm.collectionVariables.set('ticket_id', json.ticket.id);",
+              "}",
+              "pm.test('Ticket created with 201', () => {",
+              "  pm.response.to.have.status(201);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{customer_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customer_name\": \"John Doe\",\n  \"email\": \"john.customer@example.com\",\n  \"subject\": \"Unable to access billing portal\",\n  \"description\": \"Getting HTTP 500 when clicking View Invoices.\",\n  \"priority\": \"High\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/tickets",
+          "host": ["{{base_url}}"],
+          "path": ["tickets"]
+        }
+      }
+    },
+    {
+      "name": "08. Create Ticket Invalid Priority (Expect 400)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{customer_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"subject\": \"Test invalid priority\",\n  \"description\": \"Should be rejected\",\n  \"priority\": \"Critical\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/tickets",
+          "host": ["{{base_url}}"],
+          "path": ["tickets"]
+        }
+      }
+    },
+    {
+      "name": "09. View Own Tickets (Customer)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{customer_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/tickets",
+          "host": ["{{base_url}}"],
+          "path": ["tickets"]
+        }
+      }
+    },
+    {
+      "name": "10. View All Tickets (Admin)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/tickets",
+          "host": ["{{base_url}}"],
+          "path": ["tickets"]
+        }
+      }
+    },
+    {
+      "name": "11. View Ticket Details",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{customer_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/tickets/{{ticket_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["tickets", "{{ticket_id}}"]
+        }
+      }
+    },
+    {
+      "name": "12. Customer Update Ticket Forbidden (Expect 403)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{customer_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"Closed\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/tickets/{{ticket_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["tickets", "{{ticket_id}}"]
+        }
+      }
+    },
+    {
+      "name": "13. Update Ticket Status & Priority (Admin)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"In Progress\",\n  \"priority\": \"Medium\",\n  \"subject\": \"Unable to access billing portal (Escalated)\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/tickets/{{ticket_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["tickets", "{{ticket_id}}"]
+        }
+      }
+    },
+    {
+      "name": "14. Delete Ticket (Admin)",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/tickets/{{ticket_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["tickets", "{{ticket_id}}"]
+        }
+      }
+    }
+  ]
+}
