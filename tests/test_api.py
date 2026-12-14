@@ -51,6 +51,23 @@ def test_health_check(client):
     assert res.status_code == 200
     assert res.get_json()["status"] == "ok"
 
+    api_health = client.get("/api/health")
+    assert api_health.status_code == 200
+    assert api_health.get_json()["status"] == "ok"
+
+
+def test_frontend_ui_and_static_assets(client):
+    page = client.get("/", headers={"Accept": "text/html"})
+    assert page.status_code == 200
+    html = page.get_data(as_text=True)
+    assert "ServiceDesk" in html
+    assert "Raise Service Ticket" in html
+
+    css = client.get("/static/styles.css")
+    assert css.status_code == 200
+    js = client.get("/static/app.js")
+    assert js.status_code == 200
+
 
 def test_user_registration_and_duplicate_email_prevention(client, app):
     res = register_user(client, "Alice", "alice@example.com", "secret123")

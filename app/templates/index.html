@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ServiceDesk — Service Ticket Management System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+</head>
+<body>
+  <div class="bg-orb bg-orb-1" aria-hidden="true"></div>
+  <div class="bg-orb bg-orb-2" aria-hidden="true"></div>
+
+  <!-- Top Navigation -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+            <path d="M13 5v2" />
+            <path d="M13 17v2" />
+            <path d="M13 11v2" />
+          </svg>
+        </span>
+        <div>
+          <span class="brand-name">ServiceDesk</span>
+          <span class="brand-sub">Ticket Management Portal</span>
+        </div>
+      </div>
+
+      <div id="user-session-bar" class="session-bar hidden">
+        <div class="user-chip">
+          <span id="nav-user-name" class="user-name"></span>
+          <span id="nav-user-role" class="role-badge"></span>
+        </div>
+        <button id="logout-btn" type="button" class="btn btn-secondary">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          <span>Sign Out</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Live Status Toast -->
+    <div id="toast-banner" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- Unauthenticated Auth Section -->
+    <section id="auth-view" class="auth-layout" aria-label="Authentication">
+      <div class="auth-intro">
+        <span class="eyebrow">Role-Based Support Portal</span>
+        <h1>Raise, track, and resolve service tickets in one place.</h1>
+        <p class="lead">
+          Customers can sign in to submit support requests and monitor status updates in real time. Admins manage queues, priorities, and resolution workflows.
+        </p>
+        <ul class="feature-list">
+          <li>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+            <span>JWT-authenticated REST API with role-based permissions</span>
+          </li>
+          <li>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+            <span>Priority levels (Low, Medium, High) &amp; live status tracking</span>
+          </li>
+          <li>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+            <span>Dedicated Admin controls to update, assign status, or delete tickets</span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="glass-card auth-card">
+        <div class="tab-bar" role="tablist" aria-label="Account access">
+          <button id="tab-login" type="button" role="tab" aria-selected="true" aria-controls="login-panel" class="tab-btn active">
+            Sign In
+          </button>
+          <button id="tab-register" type="button" role="tab" aria-selected="false" aria-controls="register-panel" class="tab-btn">
+            Register
+          </button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="login-form" novalidate>
+          <div id="login-error-summary" class="alert-error hidden" role="alert" tabindex="-1"></div>
+
+          <div class="field">
+            <label for="login-email">Email Address</label>
+            <input id="login-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" aria-describedby="login-email-err" required />
+            <p id="login-email-err" class="field-error"></p>
+          </div>
+
+          <div class="field">
+            <label for="login-password">Password</label>
+            <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" aria-describedby="login-password-err" required />
+            <p id="login-password-err" class="field-error"></p>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-full" id="login-submit-btn">Sign In</button>
+        </form>
+
+        <!-- Register Form -->
+        <form id="register-form" class="hidden" novalidate>
+          <div id="register-error-summary" class="alert-error hidden" role="alert" tabindex="-1"></div>
+
+          <div class="field">
+            <label for="reg-name">Full Name</label>
+            <input id="reg-name" name="name" type="text" autocomplete="name" placeholder="John Doe" aria-describedby="reg-name-err" required />
+            <p id="reg-name-err" class="field-error"></p>
+          </div>
+
+          <div class="field">
+            <label for="reg-email">Email Address</label>
+            <input id="reg-email" name="email" type="email" autocomplete="email" placeholder="john@example.com" aria-describedby="reg-email-err" required />
+            <p id="reg-email-err" class="field-error"></p>
+          </div>
+
+          <div class="field">
+            <label for="reg-password">Password</label>
+            <input id="reg-password" name="password" type="password" autocomplete="new-password" placeholder="Minimum 6 characters" aria-describedby="reg-password-err" required />
+            <p id="reg-password-err" class="field-error"></p>
+          </div>
+
+          <div class="field">
+            <label for="reg-role">Account Role</label>
+            <select id="reg-role" name="role">
+              <option value="Customer">Customer (Raise &amp; view own tickets)</option>
+              <option value="Admin">Admin (Manage all tickets)</option>
+            </select>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-full" id="register-submit-btn">Create Account</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Authenticated Dashboard Section -->
+    <section id="dashboard-view" class="dashboard hidden" aria-label="Ticket Dashboard">
+      <!-- KPI Summary -->
+      <div class="kpi-grid">
+        <article class="glass-card kpi-card">
+          <span class="kpi-label">Total Tickets</span>
+          <strong id="kpi-total" class="kpi-value">0</strong>
+        </article>
+        <article class="glass-card kpi-card">
+          <span class="kpi-label">Active (Open / In Progress)</span>
+          <strong id="kpi-active" class="kpi-value">0</strong>
+        </article>
+        <article class="glass-card kpi-card">
+          <span class="kpi-label">High Priority</span>
+          <strong id="kpi-high" class="kpi-value">0</strong>
+        </article>
+        <article class="glass-card kpi-card">
+          <span class="kpi-label">Closed</span>
+          <strong id="kpi-closed" class="kpi-value">0</strong>
+        </article>
+      </div>
+
+      <div class="workspace-grid">
+        <!-- Raise Ticket Form -->
+        <aside class="glass-card create-card" aria-labelledby="create-ticket-heading">
+          <h2 id="create-ticket-heading" class="card-title">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="16" />
+              <line x1="8" y1="12" x2="16" y2="12" />
+            </svg>
+            <span>Raise Service Ticket</span>
+          </h2>
+
+          <form id="create-ticket-form" novalidate>
+            <div id="ticket-error-summary" class="alert-error hidden" role="alert" tabindex="-1"></div>
+
+            <div class="field">
+              <label for="ticket-customer-name">Customer Name</label>
+              <input id="ticket-customer-name" name="customer_name" type="text" required aria-describedby="ticket-name-err" />
+              <p id="ticket-name-err" class="field-error"></p>
+            </div>
+
+            <div class="field">
+              <label for="ticket-email">Contact Email</label>
+              <input id="ticket-email" name="email" type="email" required aria-describedby="ticket-email-err" />
+              <p id="ticket-email-err" class="field-error"></p>
+            </div>
+
+            <div class="field">
+              <label for="ticket-subject">Subject</label>
+              <input id="ticket-subject" name="subject" type="text" maxlength="200" placeholder="Short summary of the issue" required aria-describedby="ticket-subject-err" />
+              <p id="ticket-subject-err" class="field-error"></p>
+            </div>
+
+            <div class="field">
+              <label for="ticket-priority">Priority</label>
+              <select id="ticket-priority" name="priority">
+                <option value="Low">Low</option>
+                <option value="Medium" selected>Medium</option>
+                <option value="High">High</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="ticket-description">Description</label>
+              <textarea id="ticket-description" name="description" rows="4" placeholder="Describe the problem, steps to reproduce, or urgency..." required aria-describedby="ticket-desc-err"></textarea>
+              <p id="ticket-desc-err" class="field-error"></p>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full" id="create-ticket-btn">Submit Ticket</button>
+          </form>
+        </aside>
+
+        <!-- Ticket Queue / Table -->
+        <section class="glass-card tickets-card" aria-labelledby="tickets-list-heading">
+          <div class="tickets-header">
+            <div>
+              <h2 id="tickets-list-heading" class="card-title">My Service Tickets</h2>
+              <p id="tickets-subtitle" class="muted-text">Showing your submitted service requests.</p>
+            </div>
+
+            <div class="filter-bar">
+              <label class="sr-only" for="filter-status">Filter by status</label>
+              <select id="filter-status" class="filter-select">
+                <option value="">All Statuses</option>
+                <option value="Open">Open</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Closed">Closed</option>
+              </select>
+
+              <label class="sr-only" for="filter-priority">Filter by priority</label>
+              <select id="filter-priority" class="filter-select">
+                <option value="">All Priorities</option>
+                <option value="Low">Low</option>
+                <option value="Medium">Medium</option>
+                <option value="High">High</option>
+              </select>
+
+              <button id="refresh-tickets-btn" type="button" class="btn btn-secondary">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="23 4 23 10 17 10" />
+                  <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                </svg>
+                <span>Refresh</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="tickets-empty" class="empty-state hidden">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+            </svg>
+            <p>No service tickets found for the current filter.</p>
+          </div>
+
+          <div class="table-wrap" id="tickets-table-wrap">
+            <table class="tickets-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Subject</th>
+                  <th>Customer</th>
+                  <th>Priority</th>
+                  <th>Status</th>
+                  <th>Created</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="tickets-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <!-- Ticket Details / Admin Edit Modal -->
+  <div id="ticket-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="glass-card modal-card">
+      <div class="modal-header">
+        <h2 id="modal-title" class="card-title">Ticket Details</h2>
+        <button id="close-modal-btn" type="button" class="btn-icon" aria-label="Close modal">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="modal-error-summary" class="alert-error hidden" role="alert" tabindex="-1"></div>
+
+      <form id="modal-edit-form" novalidate>
+        <input type="hidden" id="modal-ticket-id" />
+
+        <div class="modal-meta">
+          <span>Ticket #<strong id="modal-display-id"></strong></span>
+          <span>Created: <strong id="modal-created-date"></strong></span>
+        </div>
+
+        <div class="modal-grid">
+          <div class="field">
+            <label for="modal-customer-name">Customer Name</label>
+            <input id="modal-customer-name" type="text" required />
+          </div>
+          <div class="field">
+            <label for="modal-email">Email</label>
+            <input id="modal-email" type="email" required />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="modal-subject">Subject</label>
+          <input id="modal-subject" type="text" maxlength="200" required />
+        </div>
+
+        <div class="modal-grid">
+          <div class="field">
+            <label for="modal-priority">Priority</label>
+            <select id="modal-priority">
+              <option value="Low">Low</option>
+              <option value="Medium">Medium</option>
+              <option value="High">High</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="modal-status">Status</label>
+            <select id="modal-status">
+              <option value="Open">Open</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Closed">Closed</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="modal-description">Description</label>
+          <textarea id="modal-description" rows="4" required></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="modal-cancel-btn" class="btn btn-secondary">Close</button>
+          <div id="modal-admin-actions" class="modal-admin-actions hidden">
+            <button type="button" id="modal-delete-btn" class="btn btn-danger">Delete Ticket</button>
+            <button type="submit" id="modal-save-btn" class="btn btn-primary">Save Changes</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</body>
+</html>

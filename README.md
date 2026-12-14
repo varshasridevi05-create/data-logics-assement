@@ -15,10 +15,15 @@ service-ticket-management-system/
 │   ├── extensions.py        # SQLAlchemy instance
 │   ├── models.py            # User & Ticket ORM models and allowed enums
 │   ├── validators.py        # Request JSON, email, string & enum validation
-│   └── routes/
-│       ├── __init__.py
-│       ├── auth_routes.py   # POST /auth/register, POST /auth/login
-│       └── ticket_routes.py # Ticket CRUD endpoints (/tickets, /tickets/<id>)
+│   ├── routes/
+│   │   ├── __init__.py
+│   │   ├── auth_routes.py   # POST /auth/register, POST /auth/login
+│   │   └── ticket_routes.py # Ticket CRUD endpoints (/tickets, /tickets/<id>)
+│   ├── static/
+│   │   ├── app.js           # Frontend auth, ticket creation & admin management logic
+│   │   └── styles.css       # Design tokens & responsive styles
+│   └── templates/
+│       └── index.html       # Web portal UI (Sign In, Register, Raise & Manage Tickets)
 ├── database/
 │   └── schema.sql           # Relational SQL schema (MySQL-ready)
 ├── postman/
@@ -97,7 +102,10 @@ mysql -u root -p < database/schema.sql
 python run.py
 ```
 
-The API server starts at `http://127.0.0.1:5000`.
+The API and web portal start at `http://127.0.0.1:5000`.
+
+- **Web Frontend UI**: Open `http://127.0.0.1:5000/` in your browser to register, sign in, raise service tickets as a Customer, or manage/update/delete all tickets as an Admin.
+- **API Health Check**: `GET http://127.0.0.1:5000/api/health` (or `GET /` with `Accept: application/json`).
 
 ---
 

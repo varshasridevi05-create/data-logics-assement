@@ -1,4 +1,4 @@
-from flask import Flask, jsonify
+from flask import Flask, jsonify, render_template, request
 from werkzeug.exceptions import HTTPException
 
 from app.config import Config
@@ -23,6 +23,12 @@ def create_app(config_overrides: dict | None = None) -> Flask:
     register_error_handlers(app)
 
     @app.get("/")
+    def index():
+        if request.accept_mimetypes.best_match(["application/json", "text/html"]) == "text/html":
+            return render_template("index.html")
+        return health_check()
+
+    @app.get("/api/health")
     def health_check():
         return (
             jsonify(
@@ -30,6 +36,8 @@ def create_app(config_overrides: dict | None = None) -> Flask:
                     "status": "ok",
                     "service": "Service Ticket Management System",
                     "endpoints": {
+                        "ui": "GET /",
+                        "health": "GET /api/health",
                         "register": "POST /auth/register",
                         "login": "POST /auth/login",
                         "create_ticket": "POST /tickets",

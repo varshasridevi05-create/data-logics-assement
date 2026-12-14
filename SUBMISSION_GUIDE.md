@@ -9,7 +9,8 @@ Use this guide when submitting your assessment. All deliverables are organized i
 **Project:** Service Ticket Management System (REST API)
 
 **Architecture & Implementation Summary:**
-- **Framework & ORM:** Built with **Python** and **Flask** using a modular application-factory structure (`app/__init__.py`, `app/models.py`, `app/routes/`, `app/validators.py`, `app/auth.py`, `app/config.py`) backed by **SQLAlchemy ORM**.
+- **Framework & ORM:** Built with **Python** and **Flask** using a modular application-factory structure (`app/__init__.py`, `app/models.py`, `app/routes/`, `app/validators.py`, `app/auth.py`, `app/config.py`, `app/templates/`, `app/static/`) backed by **SQLAlchemy ORM**.
+- **Web Frontend UI:** Includes a responsive browser portal at `GET /` (`app/templates/index.html`, `app/static/styles.css`, `app/static/app.js`) so users can register, sign in, raise service tickets, filter by status/priority, and manage/update/delete tickets according to their role.
 - **Database:** Supports **MySQL** (via `PyMySQL` and `database/schema.sql`) and **SQLite** (default zero-setup fallback) configured via the `DATABASE_URL` environment variable in `.env`.
 - **Authentication & Security:** Passwords are securely hashed with Werkzeug (`generate_password_hash` / `check_password_hash`). Successful login (`POST /auth/login`) returns a signed **HS256 JWT** (`PyJWT`) carrying user ID and role claims. Protected routes validate `Authorization: Bearer <token>` via the `@token_required` decorator.
 - **Role-Based Access Control (RBAC):**
