@@ -128,14 +128,12 @@
           </div>
 
           <div class="field">
-            <label for="reg-role">Account Role</label>
-            <select id="reg-role" name="role">
-              <option value="Customer">Customer (Raise &amp; view own tickets)</option>
-              <option value="Admin">Admin (Manage all tickets)</option>
-            </select>
+            <p class="muted-text" style="font-size: 0.85rem;">
+              Public registration creates a <strong>Customer</strong> account. Admin access can only be granted by the Master Admin.
+            </p>
           </div>
 
-          <button type="submit" class="btn btn-primary btn-full" id="register-submit-btn">Create Account</button>
+          <button type="submit" class="btn btn-primary btn-full" id="register-submit-btn">Create Customer Account</button>
         </form>
       </div>
     </section>
@@ -263,6 +261,7 @@
                   <th>ID</th>
                   <th>Subject</th>
                   <th>Customer</th>
+                  <th>Assigned To</th>
                   <th>Priority</th>
                   <th>Status</th>
                   <th>Created</th>
@@ -274,6 +273,30 @@
           </div>
         </section>
       </div>
+      <!-- Master Admin Access Control Panel -->
+      <section id="master-admin-panel" class="glass-card master-panel hidden" aria-labelledby="master-admin-heading">
+        <div class="tickets-header">
+          <div>
+            <h2 id="master-admin-heading" class="card-title">Admin Access Management (Master Admin)</h2>
+            <p class="muted-text">Grant Admin permissions to end users or revoke Admin access back to Customer.</p>
+          </div>
+          <button id="refresh-users-btn" type="button" class="btn btn-secondary">Refresh Users</button>
+        </div>
+        <div class="table-wrap">
+          <table class="tickets-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Access Action</th>
+              </tr>
+            </thead>
+            <tbody id="users-tbody"></tbody>
+          </table>
+        </div>
+      </section>
     </section>
   </main>
 
@@ -333,6 +356,13 @@
               <option value="Closed">Closed</option>
             </select>
           </div>
+        </div>
+
+        <div class="field">
+          <label for="modal-assignee">Assigned To (Admin)</label>
+          <select id="modal-assignee">
+            <option value="">Unassigned</option>
+          </select>
         </div>
 
         <div class="field">

@@ -1,150 +1,67 @@
 # Service Ticket Management System
 
-A RESTful Service Ticket Management System built with **Python**, **Flask**, **SQLAlchemy ORM**, and **JWT Authentication**. Customers can register, log in, create service tickets, and view/track their own tickets. Admin users can view, update, change status on, and delete all customer tickets.
+A full-stack, role-based **Service Ticket Management System** built with **Python**, **Flask**, **SQLAlchemy ORM**, and **JWT Authentication**. The platform streamlines customer support workflows from ticket submission through assignment, triage, and resolution.
+
+**Live Application Website:** `https://<your-deployed-app-url>` *(replace with your active Render website link)*
 
 ---
 
-## Project Structure
+## High-Level Overview
 
-```text
-service-ticket-management-system/
-├── app/
-│   ├── __init__.py          # Flask app factory, DB init, JSON error handlers
-│   ├── auth.py              # JWT token creation, verification & role decorators
-│   ├── config.py            # Environment-driven configuration (.env)
-│   ├── extensions.py        # SQLAlchemy instance
-│   ├── models.py            # User & Ticket ORM models and allowed enums
-│   ├── validators.py        # Request JSON, email, string & enum validation
-│   ├── routes/
-│   │   ├── __init__.py
-│   │   ├── auth_routes.py   # POST /auth/register, POST /auth/login
-│   │   └── ticket_routes.py # Ticket CRUD endpoints (/tickets, /tickets/<id>)
-│   ├── static/
-│   │   ├── app.js           # Frontend auth, ticket creation & admin management logic
-│   │   └── styles.css       # Design tokens & responsive styles
-│   └── templates/
-│       └── index.html       # Web portal UI (Sign In, Register, Raise & Manage Tickets)
-├── database/
-│   └── schema.sql           # Relational SQL schema (MySQL-ready)
-├── postman/
-│   └── Service_Ticket_Management_System.postman_collection.json
-├── tests/
-│   └── test_api.py          # Automated pytest suite covering all requirements
-├── .env.example             # Sample environment configuration (no secrets)
-├── .gitignore               # Excludes .env, venv, local DBs, cache files
-├── requirements.txt         # Python dependencies
-├── run.py                   # Application entrypoint
-└── README.md
-```
+The application connects a responsive web portal and RESTful API backend to a relational database (`SQLite` or `MySQL`). Every user action is authenticated using signed **JSON Web Tokens (JWT)** and governed by strict role-based access control (**Customer**, **Admin**, and a single **Master Admin**).
+
+### Architecture
+
+- **Web Portal (`app/templates/`, `app/static/`):** Single-page interface served at `/` where end users register and log in to raise tickets, Admins assign and resolve tickets, and the Master Admin manages Admin role access.
+- **API Layer (`app/routes/`):** Modular Flask blueprints (`auth_routes`, `ticket_routes`, `user_routes`) handling registration, authentication, ticket lifecycle operations, assignment, and role governance.
+- **Security & Auth (`app/auth.py`, `app/validators.py`):** Passwords are stored exclusively as cryptographic hashes (`Werkzeug`), JWTs carry signed identity and role claims, and centralized validators enforce input integrity and proper HTTP status codes (`200`, `201`, `400`, `401`, `403`, `404`, `409`, `500`).
+- **Data Layer (`app/models.py`, `database/schema.sql`):** SQLAlchemy ORM models (`User`, `Ticket`) backed by environment-configured database credentials (`DATABASE_URL`).
 
 ---
 
-## Technologies Used
+## Roles & Governance
 
-- **Python 3** & **Flask**
-- **SQLAlchemy ORM** (`Flask-SQLAlchemy`)
-- **Database**: SQLite (default for instant local run) or **MySQL** via `PyMySQL`
-- **JWT Authentication** (`PyJWT`) with Werkzeug password hashing (`scrypt`/`pbkdf2`)
-- **pytest** for automated API testing
-- **Postman** collection (`postman/Service_Ticket_Management_System.postman_collection.json`)
-
----
-
-## Setup & Installation
-
-### 1. Create and activate a virtual environment
-
-```bash
-python -m venv .venv
-```
-
-- **Windows (PowerShell):**
-  ```powershell
-  .\.venv\Scripts\Activate.ps1
-  ```
-- **macOS / Linux:**
-  ```bash
-  source .venv/bin/activate
-  ```
-
-### 2. Install dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-### 3. Configure environment variables
-
-Copy `.env.example` to `.env` and update the values (never commit `.env` to Git):
-
-```bash
-cp .env.example .env
-```
-
-Environment variables:
-- `FLASK_ENV`: `development` or `production`
-- `PORT`: Server port (default `5000`)
-- `JWT_SECRET_KEY`: Secret key used to sign JWT tokens
-- `JWT_EXPIRATION_HOURS`: Token expiry duration in hours (default `24`)
-- `DATABASE_URL`:
-  - SQLite (default): `sqlite:///service_tickets.db`
-  - MySQL: `mysql+pymysql://<user>:<password>@localhost:3306/service_ticket_db`
-
-If using MySQL, create the schema first with `database/schema.sql`:
-
-```bash
-mysql -u root -p < database/schema.sql
-```
-
-### 4. Run the application
-
-```bash
-python run.py
-```
-
-The API and web portal start at `http://127.0.0.1:5000`.
-
-- **Web Frontend UI**: Open `http://127.0.0.1:5000/` in your browser to register, sign in, raise service tickets as a Customer, or manage/update/delete all tickets as an Admin.
-- **API Health Check**: `GET http://127.0.0.1:5000/api/health` (or `GET /` with `Accept: application/json`).
+| Role | Capabilities |
+| :--- | :--- |
+| **Customer (End User)** | Self-registers via `POST /auth/register`, logs in, raises service tickets, views own tickets, and tracks status and assigned Admin. Public self-registration is strictly limited to Customer accounts. |
+| **Admin** | Views all customer tickets, filters by status/priority/assignee, assigns tickets to an Admin, updates ticket details and status (`Open`, `In Progress`, `Closed`), and deletes tickets. |
+| **Master Admin** | Single protected administrator configured via environment variables. Holds exclusive authority to **grant** Admin access to a Customer or **revoke** Admin access back to Customer (`PUT /users/{id}/role`). |
 
 ---
 
-## API Endpoints
+## Ticket Data Model & Assignment
+
+Each ticket stores:
+- **Ticket ID** (auto-generated primary key)
+- **Customer Name** & **Email**
+- **Subject** & **Description**
+- **Priority** (`Low`, `Medium`, `High`)
+- **Status** (`Open`, `In Progress`, `Closed`)
+- **Assigned To** (optional reference to an Admin user)
+- **Created Date** (UTC ISO-8601 timestamp)
+
+---
+
+## API Endpoints Summary
 
 | Method | Endpoint | Access | Purpose |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/` | Public | Service health check & endpoint overview |
-| `POST` | `/auth/register` | Public | Register a new `Customer` or `Admin` user |
-| `POST` | `/auth/login` | Public | Authenticate with email/password and get JWT |
+| `GET` | `/` | Public | Serves the Web Portal (browsers) or JSON status (API clients) |
+| `GET` | `/api/health` | Public | Service health check & endpoint directory |
+| `POST` | `/auth/register` | Public | End-user (Customer) registration |
+| `POST` | `/auth/login` | Public | Authenticate and receive a Bearer JWT token |
 | `POST` | `/tickets` | Customer, Admin | Create a new service ticket |
-| `GET` | `/tickets` | Customer, Admin | View tickets (`Customer`: own only, `Admin`: all; supports `?status=` & `?priority=`) |
-| `GET` | `/tickets/{id}` | Customer (own), Admin | View single ticket details |
-| `PUT` | `/tickets/{id}` | Admin only | Update ticket details, priority, or status |
-| `DELETE` | `/tickets/{id}` | Admin only | Delete a ticket |
-
-### Ticket Fields & Allowed Values
-- **Ticket ID**: Auto-generated integer (`ticket_id` / `id`)
-- **Customer Name**: `customer_name` (defaults to logged-in user's name if omitted)
-- **Email**: `email` (defaults to logged-in user's email if omitted)
-- **Subject**: `subject` (required)
-- **Description**: `description` (required)
-- **Priority**: `Low`, `Medium` (default), `High`
-- **Status**: `Open` (default), `In Progress`, `Closed`
-- **Created Date**: `created_date` (UTC ISO-8601 timestamp)
+| `GET` | `/tickets` | Customer, Admin | List own tickets (Customer) or all tickets (Admin) with filters |
+| `GET` | `/tickets/{id}` | Customer (own), Admin | View full ticket details |
+| `PUT` | `/tickets/{id}` | Admin | Update details, priority, status, or assign ticket to an Admin |
+| `DELETE` | `/tickets/{id}` | Admin | Delete a ticket |
+| `GET` | `/users` | Admin | List users (filterable by `?role=Admin` or `Customer`) |
+| `PUT` | `/users/{id}/role` | Master Admin only | Grant or revoke Admin access (`{"role": "Admin" \| "Customer"}`) |
 
 ---
 
-## Testing
+## Security & Repository Hygiene
 
-### Run Automated Tests (`pytest`)
-
-```bash
-pytest -v
-```
-
-### Test with Postman
-
-1. Open **Postman** and click **Import**.
-2. Select `postman/Service_Ticket_Management_System.postman_collection.json`.
-3. Ensure the server is running (`python run.py`) on `http://127.0.0.1:5000`.
-4. Run requests in order (`01` through `14`); login requests automatically save `customer_token` and `admin_token` into collection variables, and ticket creation saves `ticket_id`.
+- Sensitive credentials (`JWT_SECRET_KEY`, `DATABASE_URL`, `MASTER_ADMIN_EMAIL`, `MASTER_ADMIN_PASSWORD`) are read strictly from environment variables and never stored in source control.
+- All environment files, local virtual environments, caches, and dot-folders are excluded via `.gitignore`.
+- Automated verification is provided in `tests/test_api.py` (`pytest`), and an importable API suite is included in `postman/Service_Ticket_Management_System.postman_collection.json`.

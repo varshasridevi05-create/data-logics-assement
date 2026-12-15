@@ -165,9 +165,25 @@ body {
   color: #1E40AF;
 }
 
+.role-badge.role-master {
+  background: #EDE9FE;
+  color: #5B21B6;
+}
+
 .role-badge.role-customer {
   background: #D1FAE5;
   color: #065F46;
+}
+
+.master-panel {
+  margin-top: 24px;
+  padding: 24px;
+}
+
+.unassigned-text {
+  color: var(--color-muted-foreground);
+  font-style: italic;
+  font-size: 0.85rem;
 }
 
 /* Glass Card */

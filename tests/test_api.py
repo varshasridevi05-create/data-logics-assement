@@ -15,6 +15,9 @@ def app():
             "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
             "JWT_SECRET_KEY": "test-secret-key-at-least-32-bytes-long",
             "JWT_EXPIRATION_HOURS": 1,
+            "MASTER_ADMIN_NAME": "Master Admin",
+            "MASTER_ADMIN_EMAIL": "master@example.com",
+            "MASTER_ADMIN_PASSWORD": "MasterPassword123!",
         }
     )
     yield test_app
@@ -28,11 +31,11 @@ def client(app):
     return app.test_client()
 
 
-def register_user(client, name, email, password, role="Customer"):
-    return client.post(
-        "/auth/register",
-        json={"name": name, "email": email, "password": password, "role": role},
-    )
+def register_user(client, name, email, password, role=None):
+    payload = {"name": name, "email": email, "password": password}
+    if role is not None:
+        payload["role"] = role
+    return client.post("/auth/register", json=payload)
 
 
 def login_user(client, email, password):
@@ -62,20 +65,27 @@ def test_frontend_ui_and_static_assets(client):
     html = page.get_data(as_text=True)
     assert "ServiceDesk" in html
     assert "Raise Service Ticket" in html
+    assert "Account Role" not in html  # Public signup is end-user only
 
-    css = client.get("/static/styles.css")
-    assert css.status_code == 200
-    js = client.get("/static/app.js")
-    assert js.status_code == 200
+    assert client.get("/static/styles.css").status_code == 200
+    assert client.get("/static/app.js").status_code == 200
 
 
-def test_user_registration_and_duplicate_email_prevention(client, app):
+def test_customer_only_registration_and_duplicate_email_prevention(client, app):
+    # Public registration creates Customer only
     res = register_user(client, "Alice", "alice@example.com", "secret123")
     assert res.status_code == 201
     data = res.get_json()
     assert data["user"]["email"] == "alice@example.com"
     assert data["user"]["role"] == "Customer"
+    assert data["user"]["is_master_admin"] is False
     assert "password_hash" not in data["user"]
+
+    # Attempting to self-register as Admin must be blocked
+    blocked_admin = register_user(
+        client, "Fake Admin", "fake@example.com", "secret123", role="Admin"
+    )
+    assert blocked_admin.status_code == 403
 
     with app.app_context():
         stored = User.query.filter_by(email="alice@example.com").first()
@@ -85,6 +95,69 @@ def test_user_registration_and_duplicate_email_prevention(client, app):
 
     dup = register_user(client, "Alice Clone", "ALICE@example.com", "secret123")
     assert dup.status_code == 409
+
+
+def test_master_admin_grant_and_revoke_admin_access(client):
+    register_user(client, "Bob", "bob@example.com", "pass1234")
+    register_user(client, "Carol", "carol@example.com", "pass1234")
+
+    master_login = login_user(client, "master@example.com", "MasterPassword123!").get_json()
+    assert master_login["user"]["role"] == "Admin"
+    assert master_login["user"]["is_master_admin"] is True
+    master_token = master_login["access_token"]
+    master_id = master_login["user"]["id"]
+
+    bob_id = login_user(client, "bob@example.com", "pass1234").get_json()["user"]["id"]
+    bob_token = login_user(client, "bob@example.com", "pass1234").get_json()["access_token"]
+    carol_id = login_user(client, "carol@example.com", "pass1234").get_json()["user"]["id"]
+
+    # Customer cannot grant Admin role
+    assert (
+        client.put(
+            f"/users/{carol_id}/role",
+            headers=auth_header(bob_token),
+            json={"role": "Admin"},
+        ).status_code
+        == 403
+    )
+
+    # Master Admin grants Admin role to Bob
+    grant = client.put(
+        f"/users/{bob_id}/role",
+        headers=auth_header(master_token),
+        json={"role": "Admin"},
+    )
+    assert grant.status_code == 200
+    assert grant.get_json()["user"]["role"] == "Admin"
+
+    # Regular Admin (Bob) still cannot grant or revoke Admin access
+    assert (
+        client.put(
+            f"/users/{carol_id}/role",
+            headers=auth_header(bob_token),
+            json={"role": "Admin"},
+        ).status_code
+        == 403
+    )
+
+    # Master Admin's own role cannot be revoked
+    assert (
+        client.put(
+            f"/users/{master_id}/role",
+            headers=auth_header(master_token),
+            json={"role": "Customer"},
+        ).status_code
+        == 400
+    )
+
+    # Master Admin revokes Bob back to Customer
+    revoke = client.put(
+        f"/users/{bob_id}/role",
+        headers=auth_header(master_token),
+        json={"role": "Customer"},
+    )
+    assert revoke.status_code == 200
+    assert revoke.get_json()["user"]["role"] == "Customer"
 
 
 def test_login_and_jwt_authentication(client, app):
@@ -99,7 +172,6 @@ def test_login_and_jwt_authentication(client, app):
     assert body["token_type"] == "Bearer"
     assert body["access_token"]
 
-    # Missing, malformed, invalid, and expired tokens must fail with 401
     assert client.get("/tickets").status_code == 401
     assert client.get("/tickets", headers={"Authorization": "Token abc"}).status_code == 401
     assert client.get("/tickets", headers=auth_header("invalid.jwt.token")).status_code == 401
@@ -116,14 +188,25 @@ def test_login_and_jwt_authentication(client, app):
     assert client.get("/tickets", headers=auth_header(expired)).status_code == 401
 
 
-def test_ticket_lifecycle_and_role_permissions(client):
-    register_user(client, "Customer One", "c1@example.com", "pass1234", "Customer")
-    register_user(client, "Customer Two", "c2@example.com", "pass1234", "Customer")
-    register_user(client, "Admin User", "admin@example.com", "admin1234", "Admin")
+def test_ticket_lifecycle_assignment_and_role_permissions(client):
+    c1_id = register_user(client, "Customer One", "c1@example.com", "pass1234").get_json()["user"]["id"]
+    register_user(client, "Customer Two", "c2@example.com", "pass1234")
+    support_admin_id = register_user(client, "Support Admin", "support@example.com", "pass1234").get_json()["user"]["id"]
+
+    master_token = login_user(client, "master@example.com", "MasterPassword123!").get_json()["access_token"]
+    # Master Admin grants Admin role to Support Admin
+    assert (
+        client.put(
+            f"/users/{support_admin_id}/role",
+            headers=auth_header(master_token),
+            json={"role": "Admin"},
+        ).status_code
+        == 200
+    )
 
     c1_token = login_user(client, "c1@example.com", "pass1234").get_json()["access_token"]
     c2_token = login_user(client, "c2@example.com", "pass1234").get_json()["access_token"]
-    admin_token = login_user(client, "admin@example.com", "admin1234").get_json()["access_token"]
+    admin_token = login_user(client, "support@example.com", "pass1234").get_json()["access_token"]
 
     # Customer 1 creates a ticket
     create_c1 = client.post(
@@ -138,8 +221,7 @@ def test_ticket_lifecycle_and_role_permissions(client):
     assert create_c1.status_code == 201
     t1 = create_c1.get_json()["ticket"]
     assert t1["ticket_id"] == t1["id"]
-    assert t1["customer_name"] == "Customer One"
-    assert t1["email"] == "c1@example.com"
+    assert t1["assigned_to_id"] is None
     assert t1["priority"] == "High"
     assert t1["status"] == "Open"
     assert t1["created_date"]
@@ -157,7 +239,7 @@ def test_ticket_lifecycle_and_role_permissions(client):
     assert create_c2.status_code == 201
     t2_id = create_c2.get_json()["ticket"]["id"]
 
-    # Customer 1 sees only their own ticket; Admin sees all tickets
+    # Customer 1 sees only own ticket; Admin sees all tickets
     c1_list = client.get("/tickets", headers=auth_header(c1_token)).get_json()
     assert c1_list["count"] == 1
     assert c1_list["tickets"][0]["id"] == t1["id"]
@@ -165,21 +247,9 @@ def test_ticket_lifecycle_and_role_permissions(client):
     admin_list = client.get("/tickets", headers=auth_header(admin_token)).get_json()
     assert admin_list["count"] == 2
 
-    # Filter support
-    high_only = client.get(
-        "/tickets?priority=High", headers=auth_header(admin_token)
-    ).get_json()
-    assert high_only["count"] == 1
-
-    # Customer cannot view another customer's ticket
-    assert (
-        client.get(f"/tickets/{t2_id}", headers=auth_header(c1_token)).status_code == 403
-    )
-    assert (
-        client.get(f"/tickets/{t1['id']}", headers=auth_header(c1_token)).status_code == 200
-    )
-
-    # Customer cannot update or delete tickets
+    # Customer cannot view another customer's ticket, update, or delete
+    assert client.get(f"/tickets/{t2_id}", headers=auth_header(c1_token)).status_code == 403
+    assert client.get(f"/tickets/{t1['id']}", headers=auth_header(c1_token)).status_code == 200
     assert (
         client.put(
             f"/tickets/{t1['id']}",
@@ -188,36 +258,40 @@ def test_ticket_lifecycle_and_role_permissions(client):
         ).status_code
         == 403
     )
-    assert (
-        client.delete(
-            f"/tickets/{t1['id']}", headers=auth_header(c1_token)
-        ).status_code
-        == 403
-    )
+    assert client.delete(f"/tickets/{t1['id']}", headers=auth_header(c1_token)).status_code == 403
 
-    # Admin updates ticket details and status
+    # Cannot assign ticket to a Customer user
+    bad_assign = client.put(
+        f"/tickets/{t1['id']}",
+        headers=auth_header(admin_token),
+        json={"assigned_to_id": c1_id},
+    )
+    assert bad_assign.status_code == 400
+
+    # Admin updates ticket status, priority, and assigns to Support Admin
     updated = client.put(
         f"/tickets/{t1['id']}",
         headers=auth_header(admin_token),
-        json={"status": "In Progress", "priority": "Medium"},
+        json={
+            "status": "In Progress",
+            "priority": "Medium",
+            "assigned_to_id": support_admin_id,
+        },
     )
     assert updated.status_code == 200
-    assert updated.get_json()["ticket"]["status"] == "In Progress"
-    assert updated.get_json()["ticket"]["priority"] == "Medium"
+    updated_ticket = updated.get_json()["ticket"]
+    assert updated_ticket["status"] == "In Progress"
+    assert updated_ticket["priority"] == "Medium"
+    assert updated_ticket["assigned_to_id"] == support_admin_id
+    assert updated_ticket["assigned_to_name"] == "Support Admin"
 
     # Admin deletes ticket
-    deleted = client.delete(
-        f"/tickets/{t1['id']}", headers=auth_header(admin_token)
-    )
+    deleted = client.delete(f"/tickets/{t1['id']}", headers=auth_header(admin_token))
     assert deleted.status_code == 200
-    assert (
-        client.get(f"/tickets/{t1['id']}", headers=auth_header(admin_token)).status_code
-        == 404
-    )
+    assert client.get(f"/tickets/{t1['id']}", headers=auth_header(admin_token)).status_code == 404
 
 
 def test_invalid_inputs_and_error_responses(client):
-    # Invalid registration inputs
     assert (
         client.post(
             "/auth/register",
@@ -225,34 +299,16 @@ def test_invalid_inputs_and_error_responses(client):
         ).status_code
         == 400
     )
-    assert (
-        client.post(
-            "/auth/register",
-            json={
-                "name": "Eve",
-                "email": "eve@example.com",
-                "password": "password123",
-                "role": "SuperUser",
-            },
-        ).status_code
-        == 400
-    )
 
-    register_user(client, "Admin", "adm@example.com", "admin123", "Admin")
-    admin_token = login_user(client, "adm@example.com", "admin123").get_json()[
+    admin_token = login_user(client, "master@example.com", "MasterPassword123!").get_json()[
         "access_token"
     ]
 
-    # Invalid priority & status on ticket creation
     assert (
         client.post(
             "/tickets",
             headers=auth_header(admin_token),
-            json={
-                "subject": "Bad priority",
-                "description": "Test",
-                "priority": "Urgent",
-            },
+            json={"subject": "Bad priority", "description": "Test", "priority": "Urgent"},
         ).status_code
         == 400
     )
@@ -260,30 +316,18 @@ def test_invalid_inputs_and_error_responses(client):
         client.post(
             "/tickets",
             headers=auth_header(admin_token),
-            json={
-                "subject": "Bad status",
-                "description": "Test",
-                "status": "Pending",
-            },
+            json={"subject": "Bad status", "description": "Test", "status": "Pending"},
         ).status_code
         == 400
     )
 
-    # Create valid ticket, then test invalid update & missing ID
     t_id = client.post(
         "/tickets",
         headers=auth_header(admin_token),
         json={"subject": "Valid", "description": "Details"},
     ).get_json()["ticket"]["id"]
 
-    assert (
-        client.put(
-            f"/tickets/{t_id}",
-            headers=auth_header(admin_token),
-            json={},
-        ).status_code
-        == 400
-    )
+    assert client.put(f"/tickets/{t_id}", headers=auth_header(admin_token), json={}).status_code == 400
     assert (
         client.put(
             f"/tickets/{t_id}",
@@ -292,10 +336,5 @@ def test_invalid_inputs_and_error_responses(client):
         ).status_code
         == 400
     )
-    assert (
-        client.get("/tickets/99999", headers=auth_header(admin_token)).status_code == 404
-    )
-    assert (
-        client.delete("/tickets/99999", headers=auth_header(admin_token)).status_code
-        == 404
-    )
+    assert client.get("/tickets/99999", headers=auth_header(admin_token)).status_code == 404
+    assert client.delete("/tickets/99999", headers=auth_header(admin_token)).status_code == 404

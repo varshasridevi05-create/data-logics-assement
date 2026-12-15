@@ -16,18 +16,29 @@ auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
 
 @auth_bp.post("/register")
 def register():
-    """Register a new Customer or Admin user."""
+    """Register a new Customer end-user account."""
     data = get_json_body()
     name = validate_non_empty_str(data.get("name"), "name", max_length=120)
     email = validate_email(data.get("email"))
     password = validate_non_empty_str(
         data.get("password"), "password", min_length=6, max_length=128
     )
-    role = (
-        validate_enum(data["role"], VALID_ROLES, "role")
-        if "role" in data and data["role"] is not None
-        else "Customer"
-    )
+
+    if "role" in data and data["role"] is not None:
+        requested_role = validate_enum(data["role"], VALID_ROLES, "role")
+        if requested_role != "Customer":
+            return (
+                jsonify(
+                    {
+                        "error": "Forbidden",
+                        "message": (
+                            "Public registration is restricted to Customer accounts. "
+                            "Admin access must be granted by the Master Admin."
+                        ),
+                    }
+                ),
+                403,
+            )
 
     if User.query.filter_by(email=email).first() is not None:
         return (
@@ -40,7 +51,7 @@ def register():
             409,
         )
 
-    user = User(name=name, email=email, role=role)
+    user = User(name=name, email=email, role="Customer", is_master_admin=False)
     user.set_password(password)
     db.session.add(user)
 

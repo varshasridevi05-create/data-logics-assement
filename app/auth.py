@@ -16,6 +16,7 @@ def generate_token(user: User) -> str:
         "email": user.email,
         "name": user.name,
         "role": user.role,
+        "is_master_admin": bool(user.is_master_admin),
         "iat": now,
         "exp": now + timedelta(hours=hours),
     }
@@ -35,8 +36,8 @@ def decode_token(token: str) -> dict:
     )
 
 
-def token_required(roles: tuple[str, ...] | None = None):
-    """Protect an endpoint with JWT authentication and optional role authorization."""
+def token_required(roles: tuple[str, ...] | None = None, master_only: bool = False):
+    """Protect an endpoint with JWT authentication and role/master-admin authorization."""
 
     def decorator(fn):
         @wraps(fn)
@@ -65,7 +66,12 @@ def token_required(roles: tuple[str, ...] | None = None):
                 )
             except (jwt.InvalidTokenError, KeyError, ValueError):
                 return (
-                    jsonify({"error": "Unauthorized", "message": "Invalid authentication token."}),
+                    jsonify(
+                        {
+                            "error": "Unauthorized",
+                            "message": "Invalid authentication token.",
+                        }
+                    ),
                     401,
                 )
 
@@ -82,6 +88,17 @@ def token_required(roles: tuple[str, ...] | None = None):
                         {
                             "error": "Forbidden",
                             "message": "You do not have permission to perform this action.",
+                        }
+                    ),
+                    403,
+                )
+
+            if master_only and not user.is_master_admin:
+                return (
+                    jsonify(
+                        {
+                            "error": "Forbidden",
+                            "message": "Only the Master Admin can perform this action.",
                         }
                     ),
                     403,

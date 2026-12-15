@@ -2,7 +2,7 @@ from flask import Blueprint, g, jsonify, request
 
 from app.auth import token_required
 from app.extensions import db
-from app.models import VALID_PRIORITIES, VALID_STATUSES, Ticket
+from app.models import VALID_PRIORITIES, VALID_STATUSES, Ticket, User
 from app.validators import (
     ValidationError,
     get_json_body,
@@ -20,7 +20,21 @@ UPDATABLE_FIELDS = (
     "description",
     "priority",
     "status",
+    "assigned_to_id",
 )
+
+
+def _resolve_assignee(raw_value) -> int | None:
+    """Validate an optional Admin assignee user ID (or None to unassign)."""
+    if raw_value is None or raw_value == "":
+        return None
+    if isinstance(raw_value, bool) or not isinstance(raw_value, int):
+        raise ValidationError("'assigned_to_id' must be an integer Admin user ID or null.")
+
+    assignee = db.session.get(User, raw_value)
+    if assignee is None or assignee.role != "Admin":
+        raise ValidationError("Tickets can only be assigned to a valid Admin user.")
+    return assignee.id
 
 
 @tickets_bp.post("")
@@ -57,8 +71,23 @@ def create_ticket():
         else "Open"
     )
 
+    assigned_to_id = None
+    if "assigned_to_id" in data and data["assigned_to_id"] is not None:
+        if current_user.role != "Admin":
+            return (
+                jsonify(
+                    {
+                        "error": "Forbidden",
+                        "message": "Only Admin users can assign tickets.",
+                    }
+                ),
+                403,
+            )
+        assigned_to_id = _resolve_assignee(data["assigned_to_id"])
+
     ticket = Ticket(
         user_id=current_user.id,
+        assigned_to_id=assigned_to_id,
         customer_name=customer_name,
         email=email,
         subject=subject,
@@ -101,6 +130,19 @@ def list_tickets():
         query = query.filter_by(
             priority=validate_enum(priority_filter, VALID_PRIORITIES, "priority")
         )
+
+    assigned_filter = request.args.get("assigned_to_id")
+    if assigned_filter is not None:
+        if assigned_filter == "unassigned":
+            query = query.filter(Ticket.assigned_to_id.is_(None))
+        else:
+            try:
+                assignee_id = int(assigned_filter)
+            except ValueError as exc:
+                raise ValidationError(
+                    "'assigned_to_id' filter must be an integer user ID or 'unassigned'."
+                ) from exc
+            query = query.filter_by(assigned_to_id=assignee_id)
 
     tickets = query.order_by(Ticket.created_at.desc(), Ticket.id.desc()).all()
     return (
@@ -148,7 +190,7 @@ def get_ticket(ticket_id: int):
 @tickets_bp.put("/<int:ticket_id>")
 @token_required(roles=("Admin",))
 def update_ticket(ticket_id: int):
-    """Update ticket details or status (Admin only)."""
+    """Update ticket details, status, or Admin assignee (Admin only)."""
     ticket = db.session.get(Ticket, ticket_id)
     if ticket is None:
         return (
@@ -189,6 +231,8 @@ def update_ticket(ticket_id: int):
         )
     if "status" in data:
         ticket.status = validate_enum(data["status"], VALID_STATUSES, "status")
+    if "assigned_to_id" in data:
+        ticket.assigned_to_id = _resolve_assignee(data["assigned_to_id"])
 
     db.session.commit()
     return (

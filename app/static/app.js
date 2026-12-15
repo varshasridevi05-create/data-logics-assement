@@ -5,6 +5,8 @@ const state = {
   token: localStorage.getItem(TOKEN_KEY) || "",
   user: JSON.parse(localStorage.getItem(USER_KEY) || "null"),
   tickets: [],
+  admins: [],
+  users: [],
 };
 
 const els = {
@@ -40,6 +42,10 @@ const els = {
   ticketsTableWrap: document.getElementById("tickets-table-wrap"),
   ticketsTbody: document.getElementById("tickets-tbody"),
 
+  masterAdminPanel: document.getElementById("master-admin-panel"),
+  refreshUsersBtn: document.getElementById("refresh-users-btn"),
+  usersTbody: document.getElementById("users-tbody"),
+
   kpiTotal: document.getElementById("kpi-total"),
   kpiActive: document.getElementById("kpi-active"),
   kpiHigh: document.getElementById("kpi-high"),
@@ -56,6 +62,7 @@ const els = {
   modalSubject: document.getElementById("modal-subject"),
   modalPriority: document.getElementById("modal-priority"),
   modalStatus: document.getElementById("modal-status"),
+  modalAssignee: document.getElementById("modal-assignee"),
   modalDescription: document.getElementById("modal-description"),
   modalAdminActions: document.getElementById("modal-admin-actions"),
   modalDeleteBtn: document.getElementById("modal-delete-btn"),
@@ -131,6 +138,8 @@ function clearSession() {
   state.token = "";
   state.user = null;
   state.tickets = [];
+  state.admins = [];
+  state.users = [];
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
   renderView();
@@ -171,6 +180,34 @@ function updateKpis(tickets) {
   els.kpiClosed.textContent = String(tickets.filter((t) => t.status === "Closed").length);
 }
 
+function populateAssigneeSelect(selectedId, fallbackName) {
+  els.modalAssignee.replaceChildren();
+  const noneOpt = document.createElement("option");
+  noneOpt.value = "";
+  noneOpt.textContent = "Unassigned";
+  els.modalAssignee.appendChild(noneOpt);
+
+  let foundSelected = false;
+  state.admins.forEach((admin) => {
+    const opt = document.createElement("option");
+    opt.value = String(admin.id);
+    opt.textContent = `${admin.name} (${admin.email})`;
+    if (selectedId && admin.id === selectedId) {
+      foundSelected = true;
+    }
+    els.modalAssignee.appendChild(opt);
+  });
+
+  if (selectedId && !foundSelected && fallbackName) {
+    const fallbackOpt = document.createElement("option");
+    fallbackOpt.value = String(selectedId);
+    fallbackOpt.textContent = fallbackName;
+    els.modalAssignee.appendChild(fallbackOpt);
+  }
+
+  els.modalAssignee.value = selectedId ? String(selectedId) : "";
+}
+
 function renderTickets(tickets) {
   els.ticketsTbody.replaceChildren();
   updateKpis(tickets);
@@ -204,6 +241,16 @@ function renderTickets(tickets) {
     emailSmall.textContent = ticket.email;
     customerTd.append(nameSpan, emailSmall);
 
+    const assignedTd = document.createElement("td");
+    if (ticket.assigned_to_name) {
+      assignedTd.textContent = ticket.assigned_to_name;
+    } else {
+      const unassignedSpan = document.createElement("span");
+      unassignedSpan.className = "unassigned-text";
+      unassignedSpan.textContent = "Unassigned";
+      assignedTd.appendChild(unassignedSpan);
+    }
+
     const priorityTd = document.createElement("td");
     priorityTd.appendChild(createPill(ticket.priority, "pill"));
 
@@ -234,9 +281,92 @@ function renderTickets(tickets) {
     }
 
     actionsTd.appendChild(actionWrap);
-    tr.append(idTd, subjectTd, customerTd, priorityTd, statusTd, dateTd, actionsTd);
+    tr.append(
+      idTd,
+      subjectTd,
+      customerTd,
+      assignedTd,
+      priorityTd,
+      statusTd,
+      dateTd,
+      actionsTd
+    );
     els.ticketsTbody.appendChild(tr);
   });
+}
+
+function renderUsersTable(users) {
+  els.usersTbody.replaceChildren();
+  users.forEach((user) => {
+    const tr = document.createElement("tr");
+
+    const idTd = document.createElement("td");
+    idTd.textContent = `#${user.id}`;
+
+    const nameTd = document.createElement("td");
+    nameTd.textContent = user.name;
+
+    const emailTd = document.createElement("td");
+    emailTd.textContent = user.email;
+
+    const roleTd = document.createElement("td");
+    const badge = document.createElement("span");
+    if (user.is_master_admin) {
+      badge.className = "role-badge role-master";
+      badge.textContent = "Master Admin";
+    } else if (user.role === "Admin") {
+      badge.className = "role-badge role-admin";
+      badge.textContent = "Admin";
+    } else {
+      badge.className = "role-badge role-customer";
+      badge.textContent = "Customer";
+    }
+    roleTd.appendChild(badge);
+
+    const actionTd = document.createElement("td");
+    if (user.is_master_admin) {
+      const locked = document.createElement("span");
+      locked.className = "unassigned-text";
+      locked.textContent = "Protected";
+      actionTd.appendChild(locked);
+    } else {
+      const isCurrentlyAdmin = user.role === "Admin";
+      const nextRole = isCurrentlyAdmin ? "Customer" : "Admin";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = isCurrentlyAdmin ? "btn btn-danger btn-sm" : "btn btn-primary btn-sm";
+      btn.textContent = isCurrentlyAdmin ? "Revoke Admin" : "Grant Admin";
+      btn.addEventListener("click", () => changeUserRole(user.id, nextRole));
+      actionTd.appendChild(btn);
+    }
+
+    tr.append(idTd, nameTd, emailTd, roleTd, actionTd);
+    els.usersTbody.appendChild(tr);
+  });
+}
+
+async function loadUsers() {
+  if (!state.token || state.user?.role !== "Admin") return;
+  const data = await apiRequest("/users");
+  state.users = data.users || [];
+  state.admins = state.users.filter((u) => u.role === "Admin");
+  if (state.user?.is_master_admin) {
+    renderUsersTable(state.users);
+  }
+}
+
+async function changeUserRole(userId, newRole) {
+  try {
+    const data = await apiRequest(`/users/${userId}/role`, {
+      method: "PUT",
+      body: JSON.stringify({ role: newRole }),
+    });
+    showToast(data.message);
+    await loadUsers();
+    await loadTickets();
+  } catch (err) {
+    showToast(err.message, true);
+  }
 }
 
 async function loadTickets() {
@@ -254,9 +384,13 @@ async function loadTickets() {
 async function openTicketModal(ticketId) {
   setAlert(els.modalError, "");
   try {
+    const isAdmin = state.user?.role === "Admin";
+    if (isAdmin && !state.admins.length) {
+      await loadUsers();
+    }
+
     const data = await apiRequest(`/tickets/${ticketId}`);
     const t = data.ticket;
-    const isAdmin = state.user?.role === "Admin";
 
     els.modalTicketId.value = String(t.id);
     els.modalDisplayId.textContent = String(t.id);
@@ -266,6 +400,7 @@ async function openTicketModal(ticketId) {
     els.modalSubject.value = t.subject;
     els.modalPriority.value = t.priority;
     els.modalStatus.value = t.status;
+    populateAssigneeSelect(t.assigned_to_id, t.assigned_to_name);
     els.modalDescription.value = t.description;
 
     [
@@ -274,6 +409,7 @@ async function openTicketModal(ticketId) {
       els.modalSubject,
       els.modalPriority,
       els.modalStatus,
+      els.modalAssignee,
       els.modalDescription,
     ].forEach((input) => {
       input.disabled = !isAdmin;
@@ -318,18 +454,26 @@ function renderView() {
   if (!isLoggedIn) return;
 
   const isAdmin = state.user.role === "Admin";
+  const isMaster = Boolean(state.user.is_master_admin);
   els.navUserName.textContent = state.user.name;
-  els.navUserRole.textContent = state.user.role;
-  els.navUserRole.className = `role-badge ${isAdmin ? "role-admin" : "role-customer"}`;
+  els.navUserRole.textContent = isMaster ? "Master Admin" : state.user.role;
+  els.navUserRole.className = `role-badge ${
+    isMaster ? "role-master" : isAdmin ? "role-admin" : "role-customer"
+  }`;
 
   els.ticketsHeading.textContent = isAdmin ? "All Customer Tickets" : "My Service Tickets";
   els.ticketsSubtitle.textContent = isAdmin
-    ? "Admin view: update details, change statuses, or delete tickets."
-    : "Customer view: track status updates for your submitted tickets.";
+    ? "Admin view: assign tickets, update details, change statuses, or delete tickets."
+    : "Customer view: track status and assignee updates for your submitted tickets.";
+
+  els.masterAdminPanel.classList.toggle("hidden", !isMaster);
 
   els.ticketName.value = state.user.name || "";
   els.ticketEmail.value = state.user.email || "";
 
+  if (isAdmin) {
+    loadUsers().catch((err) => showToast(err.message, true));
+  }
   loadTickets().catch((err) => showToast(err.message, true));
 }
 
@@ -374,7 +518,6 @@ els.registerForm.addEventListener("submit", async (e) => {
   const nameInput = document.getElementById("reg-name");
   const emailInput = document.getElementById("reg-email");
   const passInput = document.getElementById("reg-password");
-  const roleSelect = document.getElementById("reg-role");
 
   const name = nameInput.value.trim();
   const email = emailInput.value.trim();
@@ -396,12 +539,12 @@ els.registerForm.addEventListener("submit", async (e) => {
   try {
     await apiRequest("/auth/register", {
       method: "POST",
-      body: JSON.stringify({ name, email, password, role: roleSelect.value }),
+      body: JSON.stringify({ name, email, password }),
     });
     document.getElementById("login-email").value = email;
     document.getElementById("login-password").value = "";
     switchAuthTab("login");
-    showToast("Account created! Sign in with your new credentials.");
+    showToast("Customer account created! Sign in with your new credentials.");
   } catch (err) {
     setAlert(els.registerError, err.message);
   }
@@ -417,7 +560,7 @@ els.createTicketForm.addEventListener("submit", async (e) => {
   const priority = els.ticketPriority.value;
   const description = els.ticketDescription.value.trim();
 
-  setFieldError(els.ticketName, "ticket-name-err", customer_name ? "" : "Customer name is required.");
+  setFieldError(customer_name ? els.ticketName : els.ticketName, "ticket-name-err", customer_name ? "" : "Customer name is required.");
   setFieldError(els.ticketEmail, "ticket-email-err", email ? "" : "Valid email is required.");
   setFieldError(els.ticketSubject, "ticket-subject-err", subject ? "" : "Subject is required.");
   setFieldError(
@@ -450,6 +593,7 @@ els.modalForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   setAlert(els.modalError, "");
   const ticketId = els.modalTicketId.value;
+  const rawAssignee = els.modalAssignee.value;
 
   try {
     await apiRequest(`/tickets/${ticketId}`, {
@@ -460,6 +604,7 @@ els.modalForm.addEventListener("submit", async (e) => {
         subject: els.modalSubject.value.trim(),
         priority: els.modalPriority.value,
         status: els.modalStatus.value,
+        assigned_to_id: rawAssignee ? Number(rawAssignee) : null,
         description: els.modalDescription.value.trim(),
       }),
     });
@@ -495,5 +640,10 @@ els.filterPriority.addEventListener("change", () =>
 els.refreshBtn.addEventListener("click", () =>
   loadTickets().catch((err) => showToast(err.message, true))
 );
+if (els.refreshUsersBtn) {
+  els.refreshUsersBtn.addEventListener("click", () =>
+    loadUsers().catch((err) => showToast(err.message, true))
+  );
+}
 
 renderView();

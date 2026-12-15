@@ -1,9 +1,11 @@
 from flask import Flask, jsonify, render_template, request
+from sqlalchemy import inspect, text
 from werkzeug.exceptions import HTTPException
 
 from app.config import Config
 from app.extensions import db
-from app.routes import auth_bp, tickets_bp
+from app.models import User
+from app.routes import auth_bp, tickets_bp, users_bp
 from app.validators import ValidationError
 
 
@@ -19,6 +21,7 @@ def create_app(config_overrides: dict | None = None) -> Flask:
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(tickets_bp)
+    app.register_blueprint(users_bp)
 
     register_error_handlers(app)
 
@@ -45,6 +48,8 @@ def create_app(config_overrides: dict | None = None) -> Flask:
                         "get_ticket": "GET /tickets/<id>",
                         "update_ticket": "PUT /tickets/<id>",
                         "delete_ticket": "DELETE /tickets/<id>",
+                        "list_users": "GET /users",
+                        "update_user_role": "PUT /users/<id>/role",
                     },
                 }
             ),
@@ -53,8 +58,55 @@ def create_app(config_overrides: dict | None = None) -> Flask:
 
     with app.app_context():
         db.create_all()
+        ensure_schema_columns()
+        bootstrap_master_admin(app)
 
     return app
+
+
+def ensure_schema_columns() -> None:
+    """Add new columns safely to pre-existing databases created by earlier versions."""
+    inspector = inspect(db.engine)
+    user_cols = {col["name"] for col in inspector.get_columns("users")}
+    if "is_master_admin" not in user_cols:
+        db.session.execute(
+            text("ALTER TABLE users ADD COLUMN is_master_admin BOOLEAN NOT NULL DEFAULT 0")
+        )
+        db.session.commit()
+
+    ticket_cols = {col["name"] for col in inspector.get_columns("tickets")}
+    if "assigned_to_id" not in ticket_cols:
+        db.session.execute(
+            text("ALTER TABLE tickets ADD COLUMN assigned_to_id INTEGER NULL")
+        )
+        db.session.commit()
+
+
+def bootstrap_master_admin(app: Flask) -> None:
+    """Seed or synchronize the single Master Admin account from environment variables."""
+    email = (app.config.get("MASTER_ADMIN_EMAIL") or "").strip().lower()
+    password = app.config.get("MASTER_ADMIN_PASSWORD") or ""
+    name = (app.config.get("MASTER_ADMIN_NAME") or "Master Admin").strip()
+    if not email or not password:
+        return
+
+    existing_master = User.query.filter_by(is_master_admin=True).first()
+    target = User.query.filter_by(email=email).first()
+
+    if existing_master and target and existing_master.id != target.id:
+        existing_master.is_master_admin = False
+
+    if target is None:
+        if existing_master is not None:
+            existing_master.is_master_admin = False
+        target = User(name=name, email=email, role="Admin", is_master_admin=True)
+        target.set_password(password)
+        db.session.add(target)
+    else:
+        target.role = "Admin"
+        target.is_master_admin = True
+
+    db.session.commit()
 
 
 def register_error_handlers(app: Flask) -> None:

@@ -9,7 +9,7 @@ VALID_STATUSES = ("Open", "In Progress", "Closed")
 
 
 class User(db.Model):
-    """Registered user with Customer or Admin role."""
+    """Registered user with Customer or Admin role (and optional Master Admin flag)."""
 
     __tablename__ = "users"
 
@@ -18,12 +18,21 @@ class User(db.Model):
     email = db.Column(db.String(255), unique=True, nullable=False, index=True)
     password_hash = db.Column(db.String(255), nullable=False)
     role = db.Column(db.String(20), nullable=False, default="Customer")
+    is_master_admin = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(
         db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc)
     )
 
     tickets = db.relationship(
-        "Ticket", back_populates="user", cascade="all, delete-orphan"
+        "Ticket",
+        back_populates="user",
+        foreign_keys="Ticket.user_id",
+        cascade="all, delete-orphan",
+    )
+    assigned_tickets = db.relationship(
+        "Ticket",
+        back_populates="assignee",
+        foreign_keys="Ticket.assigned_to_id",
     )
 
     def set_password(self, password: str) -> None:
@@ -38,12 +47,13 @@ class User(db.Model):
             "name": self.name,
             "email": self.email,
             "role": self.role,
+            "is_master_admin": bool(self.is_master_admin),
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
 
 
 class Ticket(db.Model):
-    """Customer service ticket managed by Admins and viewed by its owner."""
+    """Customer service ticket managed and assigned by Admins."""
 
     __tablename__ = "tickets"
 
@@ -52,6 +62,12 @@ class Ticket(db.Model):
         db.Integer,
         db.ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
+        index=True,
+    )
+    assigned_to_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
         index=True,
     )
     customer_name = db.Column(db.String(120), nullable=False)
@@ -64,13 +80,21 @@ class Ticket(db.Model):
         db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc)
     )
 
-    user = db.relationship("User", back_populates="tickets")
+    user = db.relationship(
+        "User", back_populates="tickets", foreign_keys=[user_id]
+    )
+    assignee = db.relationship(
+        "User", back_populates="assigned_tickets", foreign_keys=[assigned_to_id]
+    )
 
     def to_dict(self) -> dict:
         return {
             "ticket_id": self.id,
             "id": self.id,
             "user_id": self.user_id,
+            "assigned_to_id": self.assigned_to_id,
+            "assigned_to_name": self.assignee.name if self.assignee else None,
+            "assigned_to_email": self.assignee.email if self.assignee else None,
             "customer_name": self.customer_name,
             "email": self.email,
             "subject": self.subject,
