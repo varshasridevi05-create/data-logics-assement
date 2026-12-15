@@ -2,9 +2,9 @@
 
 A full-stack, role-based **Service Ticket Management System** built with **Python**, **Flask**, **SQLAlchemy ORM**, and **JWT Authentication**. The platform streamlines customer support workflows from ticket submission through assignment, triage, and resolution.
 
-**Live Application Website:** `https://<your-deployed-app-url>` *(replace with your active Render website link)*
+**Live Application Website:** (https://data-logics-assement-1.onrender.com/) *(replace with your active Render website link)*
 
----
+
 
 ## High-Level Overview
 
