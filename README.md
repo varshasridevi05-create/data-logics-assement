@@ -55,6 +55,8 @@ Each ticket stores:
 | `GET` | `/tickets/{id}` | Customer (own), Admin | View full ticket details |
 | `PUT` | `/tickets/{id}` | Admin | Update details, priority, status, or assign ticket to an Admin |
 | `DELETE` | `/tickets/{id}` | Admin | Delete a ticket |
+| `GET` | `/users/me` | Customer, Admin | View own user profile and ticket statistics |
+| `PUT` | `/users/me` | Customer, Admin | Update own name, email, or password (role locked) |
 | `GET` | `/users` | Admin | List users (filterable by `?role=Admin` or `Customer`) |
 | `PUT` | `/users/{id}/role` | Master Admin only | Grant or revoke Admin access (`{"role": "Admin" \| "Customer"}`) |
 

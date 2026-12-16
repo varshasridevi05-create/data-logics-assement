@@ -1,3 +1,4 @@
+import os
 from flask import Flask, jsonify, render_template, request
 from sqlalchemy import inspect, text
 from werkzeug.exceptions import HTTPException
@@ -17,12 +18,20 @@ def create_app(config_overrides: dict | None = None) -> Flask:
     if config_overrides:
         app.config.update(config_overrides)
 
+    app.json.sort_keys = False
+
+    if not app.config.get("TESTING") and not os.getenv("JWT_SECRET_KEY"):
+        app.logger.warning(
+            "JWT_SECRET_KEY is not set in environment; using ephemeral runtime key."
+        )
+
     db.init_app(app)
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(tickets_bp)
     app.register_blueprint(users_bp)
 
+    register_security_headers(app)
     register_error_handlers(app)
 
     @app.get("/")
@@ -43,6 +52,8 @@ def create_app(config_overrides: dict | None = None) -> Flask:
                         "health": "GET /api/health",
                         "register": "POST /auth/register",
                         "login": "POST /auth/login",
+                        "my_profile": "GET /users/me",
+                        "update_profile": "PUT /users/me",
                         "create_ticket": "POST /tickets",
                         "list_tickets": "GET /tickets",
                         "get_ticket": "GET /tickets/<id>",
@@ -62,6 +73,19 @@ def create_app(config_overrides: dict | None = None) -> Flask:
         bootstrap_master_admin(app)
 
     return app
+
+
+def register_security_headers(app: Flask) -> None:
+    """Attach standard HTTP security headers to all responses."""
+
+    @app.after_request
+    def apply_security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        if request.path.startswith(("/auth/", "/users/", "/tickets")):
+            response.headers.setdefault("Cache-Control", "no-store")
+        return response
 
 
 def ensure_schema_columns() -> None:

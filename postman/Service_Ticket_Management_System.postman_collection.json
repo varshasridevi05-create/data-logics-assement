@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "6f3c9c90-7a4b-4b11-9d2a-1e8d3b8a0001",
     "name": "Service Ticket Management System API",
-    "description": "Postman collection for testing the Service Ticket Management System (Customer-only registration, Master Admin grant/revoke, JWT auth, Ticket assignment, and Ticket CRUD).",
+    "description": "Postman collection for testing the Service Ticket Management System (Customer-only registration, Master Admin grant/revoke, User Profile, JWT auth, Ticket assignment, and Ticket CRUD).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -220,7 +220,38 @@
       }
     },
     {
-      "name": "10. Create Service Ticket (Customer)",
+      "name": "10. View My Profile (Customer)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{customer_token}}" }],
+        "url": {
+          "raw": "{{base_url}}/users/me",
+          "host": ["{{base_url}}"],
+          "path": ["users", "me"]
+        }
+      }
+    },
+    {
+      "name": "11. Update My Profile (Customer)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{customer_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"John Doe Updated\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/users/me",
+          "host": ["{{base_url}}"],
+          "path": ["users", "me"]
+        }
+      }
+    },
+    {
+      "name": "12. Create Service Ticket (Customer)",
       "event": [
         {
           "listen": "test",
@@ -253,7 +284,7 @@
       }
     },
     {
-      "name": "11. Create Ticket Invalid Priority (Expect 400)",
+      "name": "13. Create Ticket Invalid Priority (Expect 400)",
       "request": {
         "method": "POST",
         "header": [
@@ -272,7 +303,7 @@
       }
     },
     {
-      "name": "12. View Own Tickets (Customer)",
+      "name": "14. View Own Tickets (Customer)",
       "request": {
         "method": "GET",
         "header": [{ "key": "Authorization", "value": "Bearer {{customer_token}}" }],
@@ -284,7 +315,7 @@
       }
     },
     {
-      "name": "13. View All Tickets (Admin)",
+      "name": "15. View All Tickets (Admin)",
       "request": {
         "method": "GET",
         "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
@@ -296,7 +327,7 @@
       }
     },
     {
-      "name": "14. Customer Update Ticket Forbidden (Expect 403)",
+      "name": "16. Customer Update Ticket Forbidden (Expect 403)",
       "request": {
         "method": "PUT",
         "header": [
@@ -315,7 +346,7 @@
       }
     },
     {
-      "name": "15. Assign & Update Ticket (Admin)",
+      "name": "17. Assign & Update Ticket (Admin)",
       "request": {
         "method": "PUT",
         "header": [
@@ -334,7 +365,7 @@
       }
     },
     {
-      "name": "16. Revoke Admin Access (Master Admin Only)",
+      "name": "18. Revoke Admin Access (Master Admin Only)",
       "request": {
         "method": "PUT",
         "header": [
@@ -353,7 +384,7 @@
       }
     },
     {
-      "name": "17. Delete Ticket (Master Admin)",
+      "name": "19. Delete Ticket (Master Admin)",
       "request": {
         "method": "DELETE",
         "header": [{ "key": "Authorization", "value": "Bearer {{master_token}}" }],

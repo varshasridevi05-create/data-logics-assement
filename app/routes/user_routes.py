@@ -1,11 +1,121 @@
 from flask import Blueprint, g, jsonify, request
+from sqlalchemy.exc import IntegrityError
 
 from app.auth import token_required
 from app.extensions import db
-from app.models import VALID_ROLES, User
-from app.validators import get_json_body, validate_enum
+from app.models import VALID_ROLES, Ticket, User
+from app.validators import (
+    ValidationError,
+    get_json_body,
+    validate_email,
+    validate_enum,
+    validate_non_empty_str,
+)
 
 users_bp = Blueprint("users", __name__, url_prefix="/users")
+
+
+def _profile_payload(user: User) -> dict:
+    """Build user profile payload including ticket summary counts."""
+    data = user.to_dict()
+    data["tickets_created"] = Ticket.query.filter_by(user_id=user.id).count()
+    data["tickets_assigned"] = Ticket.query.filter_by(assigned_to_id=user.id).count()
+    return data
+
+
+@users_bp.get("/me")
+@token_required()
+def get_my_profile():
+    """Return the authenticated user's profile and ticket statistics."""
+    return jsonify({"user": _profile_payload(g.current_user)}), 200
+
+
+@users_bp.put("/me")
+@token_required()
+def update_my_profile():
+    """Update the authenticated user's name, email, or password."""
+    current_user = g.current_user
+    data = get_json_body()
+
+    if "role" in data or "is_master_admin" in data:
+        return (
+            jsonify(
+                {
+                    "error": "Forbidden",
+                    "message": "You cannot modify your own role or privilege level.",
+                }
+            ),
+            403,
+        )
+
+    updatable = ("name", "email", "new_password")
+    if not any(field in data for field in updatable):
+        raise ValidationError(
+            "Provide at least one field to update: name, email, new_password."
+        )
+
+    if "name" in data:
+        current_user.name = validate_non_empty_str(
+            data["name"], "name", max_length=120
+        )
+
+    if "email" in data:
+        new_email = validate_email(data["email"])
+        existing = User.query.filter_by(email=new_email).first()
+        if existing is not None and existing.id != current_user.id:
+            return (
+                jsonify(
+                    {
+                        "error": "Conflict",
+                        "message": "An account with this email already exists.",
+                    }
+                ),
+                409,
+            )
+        current_user.email = new_email
+
+    if "new_password" in data and data["new_password"] is not None:
+        current_pw = validate_non_empty_str(
+            data.get("current_password"), "current_password"
+        )
+        if not current_user.check_password(current_pw):
+            return (
+                jsonify(
+                    {
+                        "error": "Unauthorized",
+                        "message": "Current password is incorrect.",
+                    }
+                ),
+                401,
+            )
+        new_pw = validate_non_empty_str(
+            data["new_password"], "new_password", min_length=6, max_length=128
+        )
+        current_user.set_password(new_pw)
+
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return (
+            jsonify(
+                {
+                    "error": "Conflict",
+                    "message": "An account with this email already exists.",
+                }
+            ),
+            409,
+        )
+
+    return (
+        jsonify(
+            {
+                "message": "Profile updated successfully.",
+                "user": _profile_payload(current_user),
+            }
+        ),
+        200,
+    )
 
 
 @users_bp.get("")

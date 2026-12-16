@@ -338,3 +338,77 @@ def test_invalid_inputs_and_error_responses(client):
     )
     assert client.get("/tickets/99999", headers=auth_header(admin_token)).status_code == 404
     assert client.delete("/tickets/99999", headers=auth_header(admin_token)).status_code == 404
+
+
+def test_user_profile_and_security_headers(client):
+    register_user(client, "Profile User", "prof@example.com", "pass1234")
+    register_user(client, "Other User", "other@example.com", "pass1234")
+
+    login_res = login_user(client, "prof@example.com", "pass1234")
+    assert login_res.headers.get("X-Content-Type-Options") == "nosniff"
+    assert login_res.headers.get("X-Frame-Options") == "DENY"
+    assert login_res.headers.get("Cache-Control") == "no-store"
+    token = login_res.get_json()["access_token"]
+
+    # Create one ticket so profile counts reflect it
+    assert (
+        client.post(
+            "/tickets",
+            headers=auth_header(token),
+            json={"subject": "Profile Ticket", "description": "Check counts"},
+        ).status_code
+        == 201
+    )
+
+    me = client.get("/users/me", headers=auth_header(token))
+    assert me.status_code == 200
+    assert me.headers.get("Cache-Control") == "no-store"
+    user_data = me.get_json()["user"]
+    assert user_data["email"] == "prof@example.com"
+    assert user_data["tickets_created"] == 1
+    assert "password_hash" not in user_data
+
+    # Cannot escalate own role via /users/me
+    assert (
+        client.put(
+            "/users/me",
+            headers=auth_header(token),
+            json={"role": "Admin"},
+        ).status_code
+        == 403
+    )
+
+    # Cannot steal another user's email
+    assert (
+        client.put(
+            "/users/me",
+            headers=auth_header(token),
+            json={"email": "other@example.com"},
+        ).status_code
+        == 409
+    )
+
+    # Wrong current password rejected
+    assert (
+        client.put(
+            "/users/me",
+            headers=auth_header(token),
+            json={"current_password": "wrong", "new_password": "newpass123"},
+        ).status_code
+        == 401
+    )
+
+    # Valid profile & password update succeeds
+    upd = client.put(
+        "/users/me",
+        headers=auth_header(token),
+        json={
+            "name": "Profile Updated",
+            "current_password": "pass1234",
+            "new_password": "newpass123",
+        },
+    )
+    assert upd.status_code == 200
+    assert upd.get_json()["user"]["name"] == "Profile Updated"
+    assert login_user(client, "prof@example.com", "pass1234").status_code == 401
+    assert login_user(client, "prof@example.com", "newpass123").status_code == 200

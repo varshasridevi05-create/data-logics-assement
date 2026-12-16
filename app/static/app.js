@@ -15,6 +15,7 @@ const els = {
   sessionBar: document.getElementById("user-session-bar"),
   navUserName: document.getElementById("nav-user-name"),
   navUserRole: document.getElementById("nav-user-role"),
+  profileBtn: document.getElementById("profile-btn"),
   logoutBtn: document.getElementById("logout-btn"),
   toastBanner: document.getElementById("toast-banner"),
 
@@ -68,6 +69,21 @@ const els = {
   modalDeleteBtn: document.getElementById("modal-delete-btn"),
   closeModalBtn: document.getElementById("close-modal-btn"),
   modalCancelBtn: document.getElementById("modal-cancel-btn"),
+
+  profileModal: document.getElementById("profile-modal"),
+  profileForm: document.getElementById("profile-form"),
+  profileError: document.getElementById("profile-error-summary"),
+  profileId: document.getElementById("profile-id"),
+  profileRole: document.getElementById("profile-role"),
+  profileCreated: document.getElementById("profile-created"),
+  profileCreatedCount: document.getElementById("profile-created-count"),
+  profileAssignedCount: document.getElementById("profile-assigned-count"),
+  profileName: document.getElementById("profile-name"),
+  profileEmail: document.getElementById("profile-email"),
+  profileCurrentPw: document.getElementById("profile-current-password"),
+  profileNewPw: document.getElementById("profile-new-password"),
+  closeProfileBtn: document.getElementById("close-profile-btn"),
+  profileCancelBtn: document.getElementById("profile-cancel-btn"),
 };
 
 function showToast(message, isError = false) {
@@ -431,6 +447,31 @@ function closeTicketModal() {
   els.modal.classList.add("hidden");
 }
 
+async function openProfileModal() {
+  setAlert(els.profileError, "");
+  els.profileCurrentPw.value = "";
+  els.profileNewPw.value = "";
+  try {
+    const data = await apiRequest("/users/me");
+    const u = data.user;
+    els.profileId.textContent = String(u.id);
+    els.profileRole.textContent = u.is_master_admin ? "Master Admin" : u.role;
+    els.profileCreated.textContent = formatDate(u.created_at);
+    els.profileCreatedCount.textContent = String(u.tickets_created ?? 0);
+    els.profileAssignedCount.textContent = String(u.tickets_assigned ?? 0);
+    els.profileName.value = u.name || "";
+    els.profileEmail.value = u.email || "";
+    els.profileModal.classList.remove("hidden");
+    els.closeProfileBtn.focus();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+function closeProfileModal() {
+  els.profileModal.classList.add("hidden");
+}
+
 async function deleteTicket(ticketId) {
   if (!window.confirm(`Delete Ticket #${ticketId}? This action cannot be undone.`)) {
     return;
@@ -480,6 +521,7 @@ function renderView() {
 // Event Listeners
 els.tabLogin.addEventListener("click", () => switchAuthTab("login"));
 els.tabRegister.addEventListener("click", () => switchAuthTab("register"));
+els.profileBtn.addEventListener("click", openProfileModal);
 els.logoutBtn.addEventListener("click", () => {
   clearSession();
   showToast("Signed out.");
@@ -560,7 +602,7 @@ els.createTicketForm.addEventListener("submit", async (e) => {
   const priority = els.ticketPriority.value;
   const description = els.ticketDescription.value.trim();
 
-  setFieldError(customer_name ? els.ticketName : els.ticketName, "ticket-name-err", customer_name ? "" : "Customer name is required.");
+  setFieldError(els.ticketName, "ticket-name-err", customer_name ? "" : "Customer name is required.");
   setFieldError(els.ticketEmail, "ticket-email-err", email ? "" : "Valid email is required.");
   setFieldError(els.ticketSubject, "ticket-subject-err", subject ? "" : "Subject is required.");
   setFieldError(
@@ -625,9 +667,40 @@ els.modalCancelBtn.addEventListener("click", closeTicketModal);
 els.modal.addEventListener("click", (e) => {
   if (e.target === els.modal) closeTicketModal();
 });
+els.closeProfileBtn.addEventListener("click", closeProfileModal);
+els.profileCancelBtn.addEventListener("click", closeProfileModal);
+els.profileModal.addEventListener("click", (e) => {
+  if (e.target === els.profileModal) closeProfileModal();
+});
+els.profileForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  setAlert(els.profileError, "");
+  const payload = {
+    name: els.profileName.value.trim(),
+    email: els.profileEmail.value.trim(),
+  };
+  if (els.profileNewPw.value) {
+    payload.current_password = els.profileCurrentPw.value;
+    payload.new_password = els.profileNewPw.value;
+  }
+  try {
+    const data = await apiRequest("/users/me", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+    state.user = data.user;
+    localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+    closeProfileModal();
+    renderView();
+    showToast("Profile updated.");
+  } catch (err) {
+    setAlert(els.profileError, err.message);
+  }
+});
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !els.modal.classList.contains("hidden")) {
-    closeTicketModal();
+  if (e.key === "Escape") {
+    if (!els.modal.classList.contains("hidden")) closeTicketModal();
+    if (!els.profileModal.classList.contains("hidden")) closeProfileModal();
   }
 });
 

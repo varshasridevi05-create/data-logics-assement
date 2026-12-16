@@ -36,6 +36,13 @@
           <span id="nav-user-name" class="user-name"></span>
           <span id="nav-user-role" class="role-badge"></span>
         </div>
+        <button id="profile-btn" type="button" class="btn btn-secondary">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+          </svg>
+          <span>My Profile</span>
+        </button>
         <button id="logout-btn" type="button" class="btn btn-secondary">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
@@ -376,6 +383,63 @@
             <button type="button" id="modal-delete-btn" class="btn btn-danger">Delete Ticket</button>
             <button type="submit" id="modal-save-btn" class="btn btn-primary">Save Changes</button>
           </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- User Profile Modal -->
+  <div id="profile-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title">
+    <div class="glass-card modal-card">
+      <div class="modal-header">
+        <h2 id="profile-modal-title" class="card-title">My User Profile</h2>
+        <button id="close-profile-btn" type="button" class="btn-icon" aria-label="Close profile modal">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="profile-error-summary" class="alert-error hidden" role="alert" tabindex="-1"></div>
+
+      <div class="modal-meta">
+        <span>User ID: #<strong id="profile-id">-</strong></span>
+        <span>Role: <strong id="profile-role">-</strong></span>
+        <span>Member Since: <strong id="profile-created">-</strong></span>
+      </div>
+
+      <div class="modal-meta">
+        <span>Tickets Created: <strong id="profile-created-count">0</strong></span>
+        <span>Tickets Assigned: <strong id="profile-assigned-count">0</strong></span>
+      </div>
+
+      <form id="profile-form" novalidate>
+        <div class="modal-grid">
+          <div class="field">
+            <label for="profile-name">Full Name</label>
+            <input id="profile-name" type="text" maxlength="120" required />
+          </div>
+          <div class="field">
+            <label for="profile-email">Email Address</label>
+            <input id="profile-email" type="email" maxlength="255" required />
+          </div>
+        </div>
+
+        <div class="modal-grid">
+          <div class="field">
+            <label for="profile-current-password">Current Password (only to change password)</label>
+            <input id="profile-current-password" type="password" autocomplete="current-password" placeholder="Optional" />
+          </div>
+          <div class="field">
+            <label for="profile-new-password">New Password (min 6 chars)</label>
+            <input id="profile-new-password" type="password" autocomplete="new-password" placeholder="Optional" />
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="profile-cancel-btn" class="btn btn-secondary">Close</button>
+          <button type="submit" id="profile-save-btn" class="btn btn-primary">Save Profile</button>
         </div>
       </form>
     </div>
