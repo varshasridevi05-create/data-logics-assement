@@ -19,3 +19,4 @@ instance/
 # Local notes & generated reports
 TEST_RESULTS.txt
 SUBMISSION_GUIDE.md
+demo_kit/

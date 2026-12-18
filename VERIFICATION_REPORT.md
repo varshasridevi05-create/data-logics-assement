@@ -3,7 +3,7 @@
 - **Live Website:** https://data-logics-assement-1.onrender.com/
 - **GitHub Repository:** https://github.com/varshasridevi05-create/data-logics-assement
 - **Tech Stack:** Python 3.14 · Flask · SQLAlchemy ORM · PyJWT (HS256) · Werkzeug Security · Gunicorn · SQLite / MySQL · pytest · Postman
-- **Verification Summary:** `8/8` automated `pytest` tests passed (`15.64s`) · `21/21` live Render E2E API checks passed (`14s`) · `19/19` Postman collection steps replayed (`01`–`19`) · Live Browser UI & User Profile verified · Secret scan clean (`CLEAN_NO_SECRETS_IN_REPO`).
+- **Verification Summary:** `12/12` automated `pytest` tests passed · `21/21` live Render E2E API checks passed (`14s`) · `19/19` Postman collection steps replayed (`01`–`19`) · Live Browser UI & User Profile verified · Secret scan clean (`CLEAN_NO_SECRETS_IN_REPO`).
 
 ---
 
@@ -20,16 +20,20 @@ The **Service Ticket Management System** is a deployed REST API and interactive 
 
 ## 2. Automated Test Suite (`pytest`) & Secret Scan
 
-Ran `pytest tests -v` -> **`8 passed in 15.64s`** (`git grep` secret scan: **`CLEAN_NO_SECRETS_IN_REPO`**):
+Ran `pytest tests -v` -> **`12 passed`** (`git grep` secret scan: **`CLEAN_NO_SECRETS_IN_REPO`**):
 
 1. `test_health_check`
 2. `test_frontend_ui_and_static_assets`
-3. `test_customer_only_registration_and_duplicate_email_prevention`
-4. `test_master_admin_grant_and_revoke_admin_access`
+3. `test_customer_registration_and_password_hashing`
+4. `test_admin_self_registration_blocked_and_duplicate_email_409`
 5. `test_login_and_jwt_authentication`
-6. `test_ticket_lifecycle_assignment_and_role_permissions`
-7. `test_invalid_inputs_and_error_responses`
-8. `test_user_profile_and_security_headers`
+6. `test_master_admin_grant_and_revoke_admin_access`
+7. `test_user_profile_view_and_update`
+8. `test_ticket_creation_and_priority_status_validation`
+9. `test_customer_and_admin_ticket_visibility_and_filters`
+10. `test_ticket_assignment_and_admin_update`
+11. `test_ticket_deletion_permissions_and_not_found`
+12. `test_security_headers_and_invalid_input_errors`
 
 ---
 
