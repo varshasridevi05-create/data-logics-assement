@@ -1,5 +1,5 @@
 -- Service Ticket Management System Database Schema
--- Compatible with MySQL 8+ (and standard SQL / SQLite with minor type equivalents)
+-- Compatible with MySQL 8+ (safe to re-run in MySQL Workbench)
 
 CREATE DATABASE IF NOT EXISTS service_ticket_db;
 USE service_ticket_db;
@@ -25,6 +25,10 @@ CREATE TABLE IF NOT EXISTS tickets (
     priority ENUM('Low', 'Medium', 'High') NOT NULL DEFAULT 'Medium',
     status ENUM('Open', 'In Progress', 'Closed') NOT NULL DEFAULT 'Open',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_tickets_user_id (user_id),
+    INDEX idx_tickets_assigned_to (assigned_to_id),
+    INDEX idx_tickets_status (status),
+    INDEX idx_tickets_priority (priority),
     CONSTRAINT fk_tickets_user
         FOREIGN KEY (user_id) REFERENCES users(id)
         ON DELETE CASCADE,
@@ -32,9 +36,3 @@ CREATE TABLE IF NOT EXISTS tickets (
         FOREIGN KEY (assigned_to_id) REFERENCES users(id)
         ON DELETE SET NULL
 );
-
-CREATE INDEX idx_users_email ON users(email);
-CREATE INDEX idx_tickets_user_id ON tickets(user_id);
-CREATE INDEX idx_tickets_assigned_to ON tickets(assigned_to_id);
-CREATE INDEX idx_tickets_status ON tickets(status);
-CREATE INDEX idx_tickets_priority ON tickets(priority);
